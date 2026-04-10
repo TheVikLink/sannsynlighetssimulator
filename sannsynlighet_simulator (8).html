@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sannsynlighetssimulator</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1c2430;
+      --muted: #5b6574;
+      --line: #d7dfeb;
+      --accent: #2f6fed;
+      --accent-soft: rgba(47, 111, 237, 0.14);
+      --danger: #d94242;
+      --ok: #0f8a5f;
+      --shadow: 0 10px 24px rgba(18, 38, 63, 0.08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, #edf3ff 0%, var(--bg) 280px);
+    }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 18px 40px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.9rem, 2.6vw, 2.9rem);
+      line-height: 1.08;
+    }
+
+    .lead {
+      margin: 0 0 22px;
+      color: var(--muted);
+      max-width: 80ch;
+      font-size: 1.03rem;
+      line-height: 1.5;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(215, 223, 235, 0.85);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+      padding: 18px;
+      margin-bottom: 18px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field label {
+      font-weight: 650;
+      font-size: 0.94rem;
+    }
+
+    select,
+    input[type="number"] {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      font: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .field.experiment { grid-column: span 4; }
+    .field.runs { grid-column: span 3; }
+
+    .button-row {
+      grid-column: span 5;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 16px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+      box-shadow: 0 6px 14px rgba(18, 38, 63, 0.08);
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+
+    .primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .secondary {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .ghost {
+      background: #eef2f8;
+      color: var(--text);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .stat {
+      padding: 18px;
+    }
+
+    .stat .label {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 6px;
+    }
+
+    .stat .value {
+      font-size: clamp(1.15rem, 2vw, 1.65rem);
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .stat .sub {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 1.2rem;
+    }
+
+    .legend {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 0.94rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch-bar,
+    .swatch-dot {
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .swatch-bar {
+      width: 18px;
+      height: 10px;
+      background: var(--accent);
+      border-radius: 3px;
+    }
+
+    .swatch-dot {
+      width: 12px;
+      height: 12px;
+      background: var(--danger);
+      border-radius: 50%;
+    }
+
+    .chart-scroll {
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      min-height: 560px;
+    }
+
+    .help {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.94rem;
+      line-height: 1.5;
+    }
+
+    .bottom-action {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .bottom-action .primary {
+      min-width: 240px;
+      padding: 14px 22px;
+      font-size: 1rem;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: white;
+      max-height: 420px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.94rem;
+    }
+
+    th, td {
+      padding: 10px 10px;
+      border-bottom: 1px solid #e8eef7;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      background: inherit;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #f8fbff;
+      z-index: 1;
+      font-weight: 750;
+    }
+
+    tbody tr:nth-child(even) { background: #fbfdff; }
+
+    .caption {
+      color: var(--muted);
+      font-size: 0.93rem;
+      line-height: 1.5;
+      margin: 0 0 12px;
+    }
+
+    .good { color: var(--ok); }
+    .bad { color: var(--danger); }
+
+    .footer-note {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #f8fbff;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 980px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .field.experiment, .field.runs, .button-row { grid-column: span 12; }
+    }
+
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr; }
+      .field.experiment, .field.runs, .button-row { grid-column: auto; }
+      button { width: 100%; }
+      .button-row { display: grid; grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Visualisering av sannsynlighetseksperimenter</h1>
+    <p class="lead">
+      Velg et eksperiment, kjør så mange simuleringer du vil, og sammenlign <strong>relativ frekvens</strong>
+      med <strong>teoretisk sannsynlighet</strong>. Når antall simuleringer vokser, vil de blå søylene som regel
+      krype nærmere de røde punktene. For tallutfall vises også <strong>forventningsverdi</strong> og
+      <strong>empirisk gjennomsnitt</strong>.
+    </p>
+
+    <section class="card controls">
+      <div class="field experiment">
+        <label for="experimentSelect">Eksperiment</label>
+        <select id="experimentSelect">
+          <option value="coin">Myntkast</option>
+          <option value="die">Én terning</option>
+          <option value="twoDice">To terninger (ordnet par)</option>
+          <option value="sum">Summen av to terninger</option>
+        </select>
+      </div>
+
+      <div class="field runs">
+        <label for="runsInput">Antall nye simuleringer</label>
+        <input id="runsInput" type="number" min="1" step="1" value="100" />
+      </div>
+
+      <div class="button-row">
+        <button class="primary" id="runBtn">Kjør simuleringer</button>
+        <button class="secondary quick-add" data-runs="1">+1</button>
+        <button class="secondary quick-add" data-runs="10">+10</button>
+        <button class="secondary quick-add" data-runs="100">+100</button>
+        <button class="secondary quick-add" data-runs="1000">+1000</button>
+        <button class="ghost" id="resetBtn">Nullstill</button>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="card stat">
+        <div class="label">Totalt antall simuleringer</div>
+        <div class="value" id="totalRuns">0</div>
+        <div class="sub">Bygg opp datasettet litt etter litt for å se stabilisering.</div>
+      </div>
+
+      <div class="card stat">
+        <div class="label">Teoretisk forventningsverdi</div>
+        <div class="value" id="theoreticalMean">–</div>
+        <div class="sub" id="theoreticalMeanSub">Velg et eksperiment for detaljer.</div>
+      </div>
+
+      <div class="card stat">
+        <div class="label">Empirisk gjennomsnitt</div>
+        <div class="value" id="empiricalMean">–</div>
+        <div class="sub" id="empiricalMeanSub">Beregnes fra simuleringene.</div>
+      </div>
+
+      <div class="card stat">
+        <div class="label">Største avvik i tabellen</div>
+        <div class="value" id="maxDiff">–</div>
+        <div class="sub">Maksimalt |relativ frekvens − teoretisk sannsynlighet|.</div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="card panel table-panel">
+        <h2>Tabell</h2>
+        <p class="caption" id="tableCaption"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Utfall</th>
+                <th>Antall</th>
+                <th>Relativ frekvens</th>
+                <th>Teoretisk sannsynlighet</th>
+                <th>Avvik</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card panel chart-panel">
+        <h2>Stolpediagram</h2>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch-bar"></span> Relativ frekvens</span>
+          <span class="legend-item"><span class="swatch-dot"></span> Teoretisk sannsynlighet</span>
+        </div>
+        <div class="chart-scroll">
+          <svg id="chart" viewBox="0 0 960 560" preserveAspectRatio="xMinYMin meet" aria-label="Stolpediagram"></svg>
+        </div>
+        <div class="help" id="chartHelp"></div>
+        <div class="bottom-action">
+          <button class="primary" id="runBtnBottom">Kjør simuleringer</button>
+          <button class="secondary quick-add" data-runs="1">+1</button>
+          <button class="secondary quick-add" data-runs="10">+10</button>
+          <button class="secondary quick-add" data-runs="100">+100</button>
+          <button class="secondary quick-add" data-runs="1000">+1000</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note" id="noteBox"></div>
+  </div>
+
+  <script>
+    const experiments = {
+      coin: {
+        name: 'Myntkast',
+        outcomes: [
+          { label: 'Mynt', probability: 0.5, value: 0 },
+          { label: 'Krone', probability: 0.5, value: 1 }
+        ],
+        sample() {
+          return Math.random() < 0.5 ? 0 : 1;
+        },
+        theoreticalMeanText: 'E(X) = 0,5',
+        note: 'For forventningsverdien er myntkast kodet som Mynt = 0 og Krone = 1.',
+        chartHelp: 'De røde punktene ligger på 0,5 for begge utfall. Ved mange kast vil de blå søylene ofte nærme seg 0,5.',
+        tableCaption: 'Tabellen viser hvordan andelen Mynt og Krone utvikler seg når du øker antall kast.'
+      },
+      die: {
+        name: 'Én terning',
+        outcomes: Array.from({ length: 6 }, (_, i) => ({
+          label: String(i + 1),
+          probability: 1 / 6,
+          value: i + 1
+        })),
+        sample() {
+          return Math.floor(Math.random() * 6);
+        },
+        theoreticalMeanText: 'E(X) = 3,5',
+        note: 'For en rettferdig sekssidet terning er hvert utfall like sannsynlig: 1/6.',
+        chartHelp: 'Alle røde punkter ligger på 1/6 ≈ 0,1667. Gjennomsnittet nærmer seg 3,5 når simuleringene blir mange.',
+        tableCaption: 'Sammenlign relativ frekvens med teoretisk sannsynlighet 1/6 for hvert terningkast.'
+      },
+      twoDice: {
+        name: 'To terninger (ordnet par)',
+        outcomes: Array.from({ length: 36 }, (_, i) => {
+          const a = Math.floor(i / 6) + 1;
+          const b = (i % 6) + 1;
+          return {
+            label: `(${a}, ${b})`,
+            probability: 1 / 36,
+            value: { first: a, second: b, sum: a + b }
+          };
+        }),
+        sample() {
+          const a = Math.floor(Math.random() * 6) + 1;
+          const b = Math.floor(Math.random() * 6) + 1;
+          return (a - 1) * 6 + (b - 1);
+        },
+        theoreticalMeanText: 'E(første) = 3,5, E(andre) = 3,5, E(sum) = 7',
+        note: 'Her er hvert ordnede par, som (2, 5) eller (6, 1), et eget utfall. Alle 36 utfall har sannsynlighet 1/36.',
+        chartHelp: 'Stolpediagrammet blir tett, men det viser at hvert ordnede par skal ha omtrent samme relative frekvens.',
+        tableCaption: 'Hvert ordnede par er et eget utfall. Ved mange simuleringer skal alle ligge nær 1/36 ≈ 0,0278.'
+      },
+      sum: {
+        name: 'Summen av to terninger',
+        outcomes: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(sum => ({
+          label: String(sum),
+          probability: [1,2,3,4,5,6,5,4,3,2,1][sum - 2] / 36,
+          value: sum
+        })),
+        sample() {
+          const a = Math.floor(Math.random() * 6) + 1;
+          const b = Math.floor(Math.random() * 6) + 1;
+          return a + b - 2;
+        },
+        theoreticalMeanText: 'E(X) = 7',
+        note: 'For summen av to terninger er ikke alle utfall like sannsynlige. 7 er mest sannsynlig, mens 2 og 12 er minst sannsynlige.',
+        chartHelp: 'Her danner de røde punktene en liten “fjelltopp” med topp på summen 7.',
+        tableCaption: 'Tabellen viser den klassiske fordelingen for summen av to terninger, der 7 er mest sannsynlig.'
+      }
+    };
+
+    const state = {
+      experimentKey: 'coin',
+      counts: [],
+      totalRuns: 0,
+      valueAccumulator: 0,
+      firstAccumulator: 0,
+      secondAccumulator: 0,
+      sumAccumulator: 0
+    };
+
+    const experimentSelect = document.getElementById('experimentSelect');
+    const runsInput = document.getElementById('runsInput');
+    const runBtn = document.getElementById('runBtn');
+    const runBtnBottom = document.getElementById('runBtnBottom');
+    const resetBtn = document.getElementById('resetBtn');
+    const quickButtons = document.querySelectorAll('.quick-add');
+
+    const totalRunsEl = document.getElementById('totalRuns');
+    const theoreticalMeanEl = document.getElementById('theoreticalMean');
+    const theoreticalMeanSubEl = document.getElementById('theoreticalMeanSub');
+    const empiricalMeanEl = document.getElementById('empiricalMean');
+    const empiricalMeanSubEl = document.getElementById('empiricalMeanSub');
+    const maxDiffEl = document.getElementById('maxDiff');
+    const chartContainerEl = document.querySelector('.chart-scroll');
+    const chartHelpEl = document.getElementById('chartHelp');
+    const tableBodyEl = document.getElementById('tableBody');
+    const tableCaptionEl = document.getElementById('tableCaption');
+    const noteBoxEl = document.getElementById('noteBox');
+
+    function formatNumber(value, digits = 4) {
+      if (!Number.isFinite(value)) return '–';
+      return new Intl.NumberFormat('nb-NO', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: digits
+      }).format(value);
+    }
+
+    function formatPercent(value, digits = 2) {
+      return `${formatNumber(value * 100, digits)} %`;
+    }
+
+    function resetState() {
+      const exp = experiments[state.experimentKey];
+      state.counts = Array(exp.outcomes.length).fill(0);
+      state.totalRuns = 0;
+      state.valueAccumulator = 0;
+      state.firstAccumulator = 0;
+      state.secondAccumulator = 0;
+      state.sumAccumulator = 0;
+    }
+
+    function switchExperiment(key) {
+      state.experimentKey = key;
+      resetState();
+      updateUI();
+    }
+
+    function runSimulationBatch(n) {
+      if (!Number.isInteger(n) || n <= 0) return;
+      const exp = experiments[state.experimentKey];
+
+      for (let i = 0; i < n; i++) {
+        const index = exp.sample();
+        state.counts[index] += 1;
+        state.totalRuns += 1;
+
+        if (state.experimentKey === 'twoDice') {
+          const value = exp.outcomes[index].value;
+          state.firstAccumulator += value.first;
+          state.secondAccumulator += value.second;
+          state.sumAccumulator += value.sum;
+        } else {
+          state.valueAccumulator += exp.outcomes[index].value;
+        }
+      }
+
+      updateUI();
+    }
+
+    function getRows() {
+      const exp = experiments[state.experimentKey];
+      return exp.outcomes.map((outcome, index) => {
+        const count = state.counts[index] || 0;
+        const relative = state.totalRuns > 0 ? count / state.totalRuns : 0;
+        const diff = relative - outcome.probability;
+        return {
+          label: outcome.label,
+          count,
+          relative,
+          probability: outcome.probability,
+          absDiff: Math.abs(diff),
+          diff
+        };
+      });
+    }
+
+    function updateStats(rows) {
+      totalRunsEl.textContent = formatNumber(state.totalRuns, 0);
+      const exp = experiments[state.experimentKey];
+      theoreticalMeanEl.textContent = exp.theoreticalMeanText;
+
+      if (state.experimentKey === 'twoDice') {
+        theoreticalMeanSubEl.textContent = 'Tre nyttige mål: første terning, andre terning og summen.';
+        if (state.totalRuns === 0) {
+          empiricalMeanEl.textContent = '–';
+          empiricalMeanSubEl.textContent = 'Ingen simuleringer ennå.';
+        } else {
+          const firstMean = state.firstAccumulator / state.totalRuns;
+          const secondMean = state.secondAccumulator / state.totalRuns;
+          const sumMean = state.sumAccumulator / state.totalRuns;
+          empiricalMeanEl.textContent = `F: ${formatNumber(firstMean, 3)} · A: ${formatNumber(secondMean, 3)}`;
+          empiricalMeanSubEl.textContent = `Empirisk gjennomsnitt for summen: ${formatNumber(sumMean, 3)}`;
+        }
+      } else {
+        theoreticalMeanSubEl.textContent = state.experimentKey === 'coin'
+          ? 'Her er Mynt kodet som 0 og Krone som 1.'
+          : 'Sammenlign teoretisk forventningsverdi med empirisk gjennomsnitt.';
+        empiricalMeanEl.textContent = state.totalRuns > 0
+          ? formatNumber(state.valueAccumulator / state.totalRuns, 4)
+          : '–';
+        empiricalMeanSubEl.textContent = state.totalRuns > 0
+          ? 'Beregnet direkte fra simuleringene.'
+          : 'Ingen simuleringer ennå.';
+      }
+
+      const maxDiff = rows.length ? Math.max(...rows.map(r => r.absDiff)) : 0;
+      maxDiffEl.textContent = state.totalRuns > 0 ? formatPercent(maxDiff, 2) : '–';
+    }
+
+    function renderTable(rows) {
+      const exp = experiments[state.experimentKey];
+      tableCaptionEl.textContent = exp.tableCaption;
+      tableBodyEl.innerHTML = rows.map(row => {
+        const signClass = row.diff >= 0 ? 'good' : 'bad';
+        const sign = row.diff > 0 ? '+' : '';
+        return `
+          <tr>
+            <td>${row.label}</td>
+            <td>${formatNumber(row.count, 0)}</td>
+            <td>${formatPercent(row.relative, 2)}</td>
+            <td>${formatPercent(row.probability, 2)}</td>
+            <td class="${signClass}">${sign}${formatPercent(row.diff, 2)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function getAxisConfig(rows) {
+      const configs = {
+        coin: {
+          yMin: 0,
+          yMax: 1,
+          yTicks: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+          truncated: false,
+          label: 'Relativ frekvens'
+        },
+        die: {
+          yMin: 0.1,
+          yMax: 0.24,
+          yTicks: [0.1, 0.12, 0.14, 0.16, 0.18, 0.2, 0.22, 0.24],
+          truncated: true,
+          label: 'Relativ frekvens (avkortet y-akse)'
+        },
+        twoDice: {
+          yMin: 0.01,
+          yMax: 0.05,
+          yTicks: [0.01, 0.02, 0.03, 0.04, 0.05],
+          truncated: true,
+          label: 'Relativ frekvens (avkortet y-akse)'
+        },
+        sum: {
+          yMin: 0.02,
+          yMax: 0.18,
+          yTicks: [0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.14, 0.16, 0.18],
+          truncated: true,
+          label: 'Relativ frekvens (avkortet y-akse)'
+        }
+      };
+      return configs[state.experimentKey] || configs.coin;
+    }
+
+    function renderChart(rows) {
+      const n = rows.length;
+      const axis = getAxisConfig(rows);
+      const width = Math.max(1120, 130 + n * (n > 20 ? 30 : 72));
+      const height = 560;
+      const margin = { top: 22, right: 24, bottom: n > 20 ? 128 : 92, left: axis.truncated ? 58 : 46 };
+      const plotWidth = width - margin.left - margin.right;
+      const plotHeight = height - margin.top - margin.bottom;
+      const step = plotWidth / n;
+      const barWidth = Math.min(34, step * 0.72);
+
+      const y = (value) => {
+        const clipped = Math.min(axis.yMax, Math.max(axis.yMin, value));
+        return margin.top + plotHeight - ((clipped - axis.yMin) / (axis.yMax - axis.yMin)) * plotHeight;
+      };
+      const xCenter = (i) => margin.left + step * i + step / 2;
+      const baseY = margin.top + plotHeight;
+
+      let svg = `
+        <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stolpediagram for relativ frekvens">
+          <rect width="100%" height="100%" fill="white" rx="18" />
+          <text x="${margin.left - 4}" y="${margin.top - 6}" text-anchor="start" font-size="12" fill="#5b6574">${axis.label}</text>
+      `;
+
+      for (const value of axis.yTicks) {
+        const yPos = y(value);
+        const isHalf = Math.abs(value - 0.5) < 1e-9;
+        svg += `
+          <line x1="${margin.left}" y1="${yPos}" x2="${width - margin.right}" y2="${yPos}" stroke="${isHalf ? '#c9d7ee' : '#dfe7f3'}" stroke-width="${isHalf ? 1.6 : 1}" />
+          <text x="${margin.left - 12}" y="${yPos + 4}" text-anchor="end" font-size="12" fill="${isHalf ? '#30445f' : '#5b6574'}">${formatNumber(value, 2)}</text>
+        `;
+      }
+
+      svg += `
+        <line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${baseY}" stroke="#7b8797" stroke-width="1.5" />
+        <line x1="${margin.left}" y1="${baseY}" x2="${width - margin.right}" y2="${baseY}" stroke="#7b8797" stroke-width="1.5" />
+      `;
+
+      if (axis.truncated) {
+        const breakY = baseY - 12;
+        svg += `
+          <path d="M ${margin.left - 5} ${breakY - 4} L ${margin.left + 5} ${breakY + 2} L ${margin.left - 5} ${breakY + 8} L ${margin.left + 5} ${breakY + 14}" fill="none" stroke="#7b8797" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="${margin.left + 12}" y="${baseY - 8}" font-size="11" fill="#5b6574">Avkortet akse</text>
+        `;
+      }
+
+      rows.forEach((row, i) => {
+        const cx = xCenter(i);
+        const relativeForBar = Math.max(axis.yMin, row.relative);
+        const barTop = y(relativeForBar);
+        const barHeight = Math.max(0, baseY - barTop);
+        const barX = cx - barWidth / 2;
+        const probY = y(row.probability);
+        const labelY = baseY + 20;
+        const rotate = n > 14 ? -55 : -25;
+
+        svg += `
+          <rect x="${barX}" y="${barTop}" width="${barWidth}" height="${barHeight}" fill="#2f6fed" rx="4" />
+          <line x1="${cx - barWidth / 2}" y1="${probY}" x2="${cx + barWidth / 2}" y2="${probY}" stroke="#d94242" stroke-width="2" />
+          <circle cx="${cx}" cy="${probY}" r="4.4" fill="#d94242" />
+          <text x="${cx}" y="${labelY}" text-anchor="end" font-size="${n > 20 ? 10 : 12}" fill="#334155" transform="rotate(${rotate} ${cx}, ${labelY})">${row.label}</text>
+        `;
+      });
+
+      svg += '</svg>';
+      chartContainerEl.innerHTML = svg;
+      const freshChart = chartContainerEl.querySelector('svg');
+      freshChart.id = 'chart';
+    }
+
+    function updateUI() {
+      const exp = experiments[state.experimentKey];
+      const rows = getRows();
+      updateStats(rows);
+      renderTable(rows);
+      renderChart(rows);
+      const axisMessage = ['die', 'twoDice', 'sum'].includes(state.experimentKey)
+        ? ' Y-aksen er avkortet for å gjøre små forskjeller lettere å se.'
+        : '';
+      chartHelpEl.textContent = exp.chartHelp + axisMessage;
+      noteBoxEl.textContent = exp.note;
+    }
+
+    function handleRunClick() {
+      const n = Number(runsInput.value);
+      runSimulationBatch(Math.max(1, Math.floor(n)));
+    }
+
+    runBtn.addEventListener('click', handleRunClick);
+    runBtnBottom.addEventListener('click', handleRunClick);
+
+    quickButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        const n = Number(button.dataset.runs);
+        runSimulationBatch(n);
+      });
+    });
+
+    resetBtn.addEventListener('click', () => {
+      resetState();
+      updateUI();
+    });
+
+    experimentSelect.addEventListener('change', (event) => {
+      switchExperiment(event.target.value);
+    });
+
+    switchExperiment('coin');
+  </script>
+</body>
+</html>
